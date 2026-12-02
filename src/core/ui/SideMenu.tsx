@@ -29,6 +29,7 @@ const ROUTE_ICONS: Record<DrawerItem['route'], IconName> = {
   issuing: 'send-outline',
   packing: 'cube-outline',
   'sea-freight': 'boat-outline',
+  'sea-freight-grading': 'color-filter-outline',
   'box-labels': 'pricetags-outline',
   'bunch-handover': 'swap-horizontal-outline',
   // The "staging" screen is shown as Precooling, the "precooling" one as Staging.

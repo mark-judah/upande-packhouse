@@ -92,6 +92,12 @@ export function KarenSeaFreightScreen() {
       showError(`Bucket ${id} is not on a harvested sea freight order.`);
       return;
     }
+    const b = o.buckets.find((x) => x.bucket === id)!;
+    // a remote farm's bucket is scanned in off the truck on the quality app first
+    if (b.remote && !b.arrived) {
+      showError(`Bucket ${id} has not arrived at ${b.hub} yet.`);
+      return;
+    }
     const mine = scannedByOrder[o.name] ?? [];
     if (mine.includes(id)) {
       showError(`Bucket ${id} is already received.`);
@@ -248,7 +254,15 @@ function Received({ order, scanned }: { order: SeaFreightOrder; scanned: string[
                   color={done ? COLORS.success : COLORS.textMuted}
                 />
                 <Text style={[s.bucketText, done && { color: COLORS.text }]}>
-                  {[b.bucket, b.itemCode, `${fmt(b.stems)} stems`, b.greenhouse].filter(Boolean).join(' · ')}
+                  {[
+                    b.bucket,
+                    b.itemCode,
+                    `${fmt(b.stems)} stems`,
+                    b.greenhouse,
+                    b.remote && !b.arrived ? (b.loaded ? `on the way from ${b.farm}` : `at ${b.farm}`) : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </Text>
               </View>
             );

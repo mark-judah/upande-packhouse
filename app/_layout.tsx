@@ -117,6 +117,7 @@ export default function RootLayout() {
                   <Stack.Screen name="issuing" />
                   <Stack.Screen name="packing" />
                   <Stack.Screen name="sea-freight" />
+                  <Stack.Screen name="sea-freight-grading" />
                   <Stack.Screen name="box-labels" />
                   <Stack.Screen name="loading" />
                   <Stack.Screen name="box-transfer" />
