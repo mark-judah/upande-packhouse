@@ -12,7 +12,6 @@ import { ScanField, type ScanFieldHandle } from '@/src/core/scanning/ScanField';
 import { focusWhenReady } from '@/src/core/scanning/focus';
 import { COLORS, borderRadius, fontFamily, fontSize, spacing } from '@/src/core/theme';
 import { mapAxiosError } from '@/src/core/api/client';
-import { useUserStation } from '@/src/core/tenant/user-station';
 import { karenSeaFreightApi, type SeaFreightOrder } from '@/src/tenants/karen/api/karen-sea-freight-api';
 
 const fmt = (n: number) => Math.round(n).toLocaleString();
@@ -47,7 +46,6 @@ export function KarenSeaFreightScreen() {
   const { showSuccess, showError } = useToast();
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
-  const farm = useUserStation().station?.userFarm || null;
 
   const load = useCallback(async () => {
     try {
@@ -67,8 +65,7 @@ export function KarenSeaFreightScreen() {
     }, [load]),
   );
   // the scan takes focus once the screen has settled (as Packing does): the scanner types into it, no soft keyboard
-  // a remote farm's bucket arrives whenever its truck comes, before the order is fully harvested too
-  const scanReady = orders.some((o) => !o.received && o.buckets.length > 0);
+  const scanReady = orders.some((o) => o.harvestDone && !o.received);
   useFocusEffect(
     useCallback(() => {
       if (scanReady) focusWhenReady(scanRef);
@@ -80,11 +77,7 @@ export function KarenSeaFreightScreen() {
     setRefreshing(false);
   };
 
-  const toReceive = orders.filter((o) => !o.received && o.buckets.length > 0);
-  /** In: scanned here, or a remote bucket the server has as arrived. */
-  const inOf = (o: SeaFreightOrder) => [
-    ...new Set([...(scanned[o.name] ?? []), ...o.buckets.filter((b) => b.arrived).map((b) => b.bucket)]),
-  ];
+  const toReceive = orders.filter((o) => o.harvestDone && !o.received);
 
   // a scan receives the bucket; the order's last bucket takes the order in
   const onScan = async (raw: string) => {
@@ -96,36 +89,30 @@ export function KarenSeaFreightScreen() {
     }
     const o = toReceive.find((x) => x.buckets.some((b) => b.bucket === id));
     if (!o) {
-      showError(`Bucket ${id} is not on an open sea freight order.`);
+      showError(`Bucket ${id} is not on a harvested sea freight order.`);
       return;
     }
     const b = o.buckets.find((x) => x.bucket === id)!;
-    const mine = scannedByOrder[o.name] ?? [];
-    if (mine.includes(id) || b.arrived) {
-      showError(`Bucket ${id} is already received.`);
+    // a remote farm's bucket is scanned in off the truck on the quality app first
+    if (b.remote && !b.arrived) {
+      showError(`Bucket ${id} has not arrived at ${b.hub} yet.`);
       return;
     }
-    // off the truck from a remote farm: its arrival moves the stems here (never shelved)
-    if (b.remote) {
-      try {
-        await karenSeaFreightApi.arrive(id, farm);
-      } catch (err) {
-        showError(mapAxiosError(err).message);
-        return;
-      }
+    const mine = scannedByOrder[o.name] ?? [];
+    if (mine.includes(id)) {
+      showError(`Bucket ${id} is already received.`);
+      return;
     }
     const next = [...mine, id];
     scannedByOrder[o.name] = next;
     setScanned({ ...scannedByOrder });
-    const got = new Set([...next, ...o.buckets.filter((x) => x.arrived).map((x) => x.bucket)]);
-    const allIn = o.buckets.every((x) => got.has(x.bucket));
-    showSuccess(allIn ? `${id} received · every bucket in` : `${id} received · ${got.size} / ${o.buckets.length}`);
-    if (b.remote) await load();
+    const allIn = o.buckets.every((b) => next.includes(b.bucket));
+    showSuccess(allIn ? `${id} received · every bucket in` : `${id} received · ${next.length} / ${o.buckets.length}`);
   };
 
   // every bucket in: the order's pick lists are made (issued, ready to pack)
   const createPickList = async (o: SeaFreightOrder) => {
-    const next = inOf(o);
+    const next = scannedByOrder[o.name] ?? [];
     setSaving(o.name);
     try {
       const r = await karenSeaFreightApi.receive(o.name, next);
@@ -207,10 +194,10 @@ export function KarenSeaFreightScreen() {
             </View>
           ))}
 
-          {!o.received && o.buckets.length > 0 ? (
+          {o.harvestDone && !o.received ? (
             <>
-              <Received order={o} scanned={inOf(o)} />
-              {o.harvestDone && o.buckets.every((b) => inOf(o).includes(b.bucket)) ? (
+              <Received order={o} scanned={scanned[o.name] ?? []} />
+              {o.buckets.length > 0 && o.buckets.every((b) => (scanned[o.name] ?? []).includes(b.bucket)) ? (
                 <View style={{ marginTop: spacing.sm }}>
                   <Button
                     label="Create pick list"
@@ -272,7 +259,7 @@ function Received({ order, scanned }: { order: SeaFreightOrder; scanned: string[
                     b.itemCode,
                     `${fmt(b.stems)} stems`,
                     b.greenhouse,
-                    b.remote && !done ? (b.loaded ? `on the way from ${b.farm}` : `at ${b.farm}`) : '',
+                    b.remote && !b.arrived ? (b.loaded ? `on the way from ${b.farm}` : `at ${b.farm}`) : '',
                   ]
                     .filter(Boolean)
                     .join(' · ')}

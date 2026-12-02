@@ -144,16 +144,6 @@ export const karenSeaFreightApi = {
     }));
   },
 
-  /** A sea freight bucket off the truck, scanned in at its sales farm: its stems move there, never shelved. */
-  async arrive(bucketId: string, farm: string | null): Promise<{ moved: boolean }> {
-    const res = await api<{ message?: { moved?: boolean } }>({
-      method: 'POST',
-      url: '/api/method/upande_packhouse.api.sea_freight.arrive',
-      data: { bucket_id: bucketId, farm },
-    });
-    return { moved: !!res.message?.moved };
-  },
-
   /** Take the order in from its scanned buckets: builds its pick lists, issued and ready to pack. */
   async receive(salesOrder: string, buckets: string[]): Promise<{ pickLists: string[] }> {
     const res = await api<{ message?: { pick_lists?: string[] } }>({
