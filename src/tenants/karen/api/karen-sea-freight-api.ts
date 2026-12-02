@@ -31,6 +31,23 @@ export type SeaFreightBucket = {
   arrived: boolean;
 };
 
+export type SeaFreightGradedBunch = { bunch: string; stems: number; dipped: boolean };
+
+export type SeaFreightGradingBucket = {
+  bucket: string;
+  salesOrder: string;
+  orderName: string;
+  customer: string;
+  soItem: string;
+  variety: string;
+  stemLength: string;
+  stems: number;
+  gradedStems: number;
+  bunches: SeaFreightGradedBunch[];
+  /** Issued to grading (the order's pick lists made). */
+  issued: boolean;
+};
+
 export type SeaFreightOrder = {
   name: string;
   /** The Sales Order's order name (custom_order_name), when set. */
@@ -142,6 +159,46 @@ export const karenSeaFreightApi = {
         receivedStems: n(l.received_stems),
       })),
     }));
+  },
+
+  /** A sea freight bucket at the packhouse, as a grader or dipper sees it. */
+  async gradingBucket(bucketId: string): Promise<SeaFreightGradingBucket> {
+    const res = await api<{ message: SeaFreightGradingBucket }>({
+      method: 'GET',
+      url: '/api/method/upande_packhouse.api.sea_freight.grading_bucket',
+      params: { bucket_id: bucketId },
+    });
+    return res.message;
+  },
+
+  /** One bunch graded from the bucket, at the order line's length. */
+  async gradeBunch(bucketId: string, bunchId: string): Promise<SeaFreightGradingBucket> {
+    const res = await api<{ message: SeaFreightGradingBucket }>({
+      method: 'POST',
+      url: '/api/method/upande_packhouse.api.sea_freight.grade_bunch',
+      data: { bucket_id: bucketId, bunch_id: bunchId },
+    });
+    return res.message;
+  },
+
+  /** What a scanned bunch or bucket is for, before it is dipped. */
+  async dipLookup(code: string): Promise<SeaFreightGradingBucket & { covers: SeaFreightGradedBunch[] }> {
+    const res = await api<{ message: SeaFreightGradingBucket & { covers: SeaFreightGradedBunch[] } }>({
+      method: 'GET',
+      url: '/api/method/upande_packhouse.api.sea_freight.dip_lookup',
+      params: { code },
+    });
+    return res.message;
+  },
+
+  /** The scanned bunch, or every bunch of the scanned bucket, dipped; its line and variety confirmed. */
+  async dip(code: string, soItem: string, variety: string): Promise<{ dipped: string[] }> {
+    const res = await api<{ message: { dipped: string[] } }>({
+      method: 'POST',
+      url: '/api/method/upande_packhouse.api.sea_freight.dip',
+      data: { code, sales_order_item: soItem, variety },
+    });
+    return res.message;
   },
 
   /** Take the order in from its scanned buckets: builds its pick lists, issued and ready to pack. */
