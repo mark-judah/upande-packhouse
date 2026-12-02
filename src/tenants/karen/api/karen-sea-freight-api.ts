@@ -22,6 +22,13 @@ export type SeaFreightBucket = {
   salesOrderItem: string;
   stems: number;
   greenhouse: string;
+  /** Harvested at this farm; `hub` is the sales farm the order's buckets go to. */
+  farm: string;
+  hub: string;
+  /** Received at a remote farm: trucked to the hub, scanned in on arrival. */
+  remote: boolean;
+  loaded: boolean;
+  arrived: boolean;
 };
 
 export type SeaFreightOrder = {
@@ -64,7 +71,18 @@ type RawOrder = {
   harvest_done?: boolean;
   received?: boolean;
   pick_lists?: string[];
-  buckets?: Array<{ bucket?: string; item_code?: string; sales_order_item?: string; stems?: number; greenhouse?: string }>;
+  buckets?: {
+    bucket?: string;
+    item_code?: string;
+    sales_order_item?: string;
+    stems?: number;
+    greenhouse?: string;
+    farm?: string;
+    hub?: string;
+    remote?: boolean;
+    loaded?: boolean;
+    arrived?: boolean;
+  }[];
   customer?: string;
   delivery_date?: string;
   status?: string;
@@ -98,6 +116,11 @@ export const karenSeaFreightApi = {
         salesOrderItem: String(b.sales_order_item ?? ''),
         stems: n(b.stems),
         greenhouse: String(b.greenhouse ?? ''),
+        farm: String(b.farm ?? ''),
+        hub: String(b.hub ?? ''),
+        remote: !!b.remote,
+        loaded: !!b.loaded,
+        arrived: !!b.arrived,
       })),
       customer: String(o.customer ?? ''),
       deliveryDate: String(o.delivery_date ?? ''),
@@ -119,6 +142,16 @@ export const karenSeaFreightApi = {
         receivedStems: n(l.received_stems),
       })),
     }));
+  },
+
+  /** A sea freight bucket off the truck, scanned in at its sales farm: its stems move there, never shelved. */
+  async arrive(bucketId: string, farm: string | null): Promise<{ moved: boolean }> {
+    const res = await api<{ message?: { moved?: boolean } }>({
+      method: 'POST',
+      url: '/api/method/upande_packhouse.api.sea_freight.arrive',
+      data: { bucket_id: bucketId, farm },
+    });
+    return { moved: !!res.message?.moved };
   },
 
   /** Take the order in from its scanned buckets: builds its pick lists, issued and ready to pack. */
