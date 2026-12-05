@@ -15,7 +15,8 @@ export type DrawerItem = {
     | 'bucket-logistics'
     | 'sea-freight'
     | 'sea-freight-grading'
-    | 'dispatch';
+    | 'dispatch'
+    | 'delivery';
   icon: string; // Ionicons name
   /** Show in the drawer but render a "Coming soon" state and ignore taps. */
   comingSoon?: boolean;

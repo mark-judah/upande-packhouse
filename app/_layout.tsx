@@ -123,6 +123,7 @@ export default function RootLayout() {
                   <Stack.Screen name="box-transfer" />
                   <Stack.Screen name="bucket-logistics" />
                   <Stack.Screen name="dispatch" />
+                  <Stack.Screen name="delivery" />
                   <Stack.Screen name="configure-station" />
                   <Stack.Screen name="settings" />
                   <Stack.Screen name="debug-log" options={{ presentation: 'modal' }} />
