@@ -18,4 +18,5 @@ export const karenDrawer: DrawerItem[] = [
   { label: 'Internal Box Transfer', route: 'box-transfer', icon: 'git-compare-outline' },
   { label: 'Loading',  route: 'loading',  icon: 'car-outline' },
   { label: 'Dispatch', route: 'dispatch', icon: 'paper-plane-outline' },
+  { label: 'Delivery', route: 'delivery', icon: 'checkmark-done-outline' },
 ];

@@ -28,6 +28,7 @@ export const StorageKeys = {
   dispatchLocation: 'dispatch_location',
   /** Dispatch: seal numbers typed per truck and delivery date (the last week's). */
   dispatchSeals: 'dispatch_seals',
+  deliveryLocation: 'delivery_location',
   // The server (instanceKey) a switched sign-in landed on, for the relaunch
   // that follows: the biometric lock is skipped once, on that server only.
   instanceSwitched: 'instance_switched',

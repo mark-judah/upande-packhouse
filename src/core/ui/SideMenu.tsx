@@ -39,6 +39,7 @@ const ROUTE_ICONS: Record<DrawerItem['route'], IconName> = {
   'box-transfer': 'git-compare-outline',
   'bucket-logistics': 'navigate-outline',
   dispatch: 'paper-plane-outline',
+  delivery: 'checkmark-done-outline',
 };
 
 export function SideMenu({

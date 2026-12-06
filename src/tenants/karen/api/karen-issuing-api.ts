@@ -324,6 +324,16 @@ export const karenIssuingApi = {
     });
   },
 
+  /** A Quality B pick list's buckets from other farms are in at its sales farm (never shelved there): every one
+   *  still on its way, or `bucket` only. */
+  markArrived(payload: { opl_name: string; bucket?: string }): Promise<{ message?: { arrived?: string[]; sales_farm?: string } }> {
+    return api({
+      method: 'POST',
+      url: '/api/method/upande_packhouse.quality_b.mark_arrived',
+      data: payload,
+    });
+  },
+
   /** Issue one scanned bucket against a (sale_order_item, opl_name) pair. */
   issueBucket(payload: {
     bucket: string;

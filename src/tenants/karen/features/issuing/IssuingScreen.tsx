@@ -49,6 +49,8 @@ export function KarenIssuingScreen() {
     issuedOfflineInfo,
     markIssuedOffline,
     markNotFound,
+    arriving,
+    markArrived,
     reset,
   } = useKarenIssuingStore();
   const { showSuccess, showError } = useToast();
@@ -192,6 +194,28 @@ export function KarenIssuingScreen() {
     [availableOrders, selectedOpl],
   );
 
+  // Quality B buckets from other farms are never shelved here: they are marked arrived, then issued by scan.
+  const qualityB = !!selectedOplInfo?.qualityB;
+  const onArrived = (bucket?: string) => {
+    const what = bucket ? bucket.toUpperCase() : `${waitingCount} bucket${waitingCount === 1 ? '' : 's'}`;
+    showDialog(
+      `${what} arrived?`,
+      undefined,
+      [
+        { text: 'No', style: 'cancel' },
+        {
+          text: 'Yes',
+          onPress: async () => {
+            const res = await markArrived(bucket);
+            if (res.ok) showSuccess(res.message);
+            else showError(res.message);
+          },
+        },
+      ],
+      { name: 'checkmark-done-outline', tone: 'warn' },
+    );
+  };
+
   const onPickOrder = (next: string) => {
     if (!next || next === selectedOpl) return;
     selectOrder(next);
@@ -324,6 +348,16 @@ export function KarenIssuingScreen() {
                         .join(' · ')}
                     </Text>
                   </View>
+                  {qualityB && waitingCount > 0 ? (
+                    <Button
+                      label="All Arrived"
+                      size="sm"
+                      variant="outline"
+                      onPress={() => onArrived()}
+                      disabled={arriving}
+                      style={s.arrivedAll}
+                    />
+                  ) : null}
                 </View>
               ) : null}
 
@@ -361,6 +395,7 @@ export function KarenIssuingScreen() {
                         key={`${item.oplName}-${item.bucket}`}
                         item={item}
                         onReplace={() => openReplace(item)}
+                        onArrived={qualityB && item.waitingTransfer && !arriving ? () => onArrived(item.bucket) : undefined}
                       />
                     ))}
                   </ScrollView>
@@ -503,7 +538,15 @@ function takePart(item: PackingItem): { take: number; has: number } | null {
   return take > 0 && has > take ? { take, has } : null;
 }
 
-function PackingRow({ item, onReplace }: { item: PackingItem; onReplace?: () => void }) {
+function PackingRow({
+  item,
+  onReplace,
+  onArrived,
+}: {
+  item: PackingItem;
+  onReplace?: () => void;
+  onArrived?: () => void;
+}) {
   const done = item.isIssued;
   const stems = Math.round(Number(item.qty) || 0);
   const stem = (item.stemLength || '').trim();
@@ -561,6 +604,12 @@ function PackingRow({ item, onReplace }: { item: PackingItem; onReplace?: () => 
             <Text style={s.tagMixedText}>MIXED</Text>
           </View>
         ) : null}
+        {!done && onArrived ? (
+          <Pressable onPress={onArrived} hitSlop={8} style={s.arrivedBtn} accessibilityRole="button">
+            <Ionicons name="checkmark-done-outline" size={14} color="#fff" />
+            <Text style={s.arrivedText}>Arrived</Text>
+          </Pressable>
+        ) : null}
         {!done && onReplace ? (
           <Pressable onPress={onReplace} hitSlop={8} style={s.infoBtn} accessibilityRole="button">
             <Ionicons
@@ -616,6 +665,17 @@ const s = StyleSheet.create({
     marginTop: spacing.sm,
     marginBottom: spacing.sm,
   },
+  arrivedAll: { backgroundColor: '#fff', borderColor: '#fff' },
+  arrivedBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.text,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  arrivedText: { fontFamily: fontFamily.bold, fontSize: 11, color: '#fff' },
   waitingTitle: { fontFamily: fontFamily.bold, fontSize: 11, color: '#fff', letterSpacing: 0.6 },
   waitingText: { fontFamily: fontFamily.regular, fontSize: fontSize.sm, color: '#fff' },
   teamBanner: {

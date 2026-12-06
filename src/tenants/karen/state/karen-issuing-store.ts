@@ -196,6 +196,9 @@ type State = {
   markIssuedOffline: (report?: NotFoundReport) => Promise<{ ok: boolean; message: string }>;
   /** Not on its shelf and nothing to replace it: marked not found; the order is then completed short. */
   markNotFound: (report: NotFoundReport) => Promise<{ ok: boolean; message: string }>;
+  /** Quality B: buckets from other farms are in at the sales farm -- all still on their way, or `bucket` only. */
+  arriving: boolean;
+  markArrived: (bucket?: string) => Promise<{ ok: boolean; message: string }>;
   reset: () => void;
 };
 
@@ -601,7 +604,11 @@ export const useKarenIssuingStore = create<State>((set, get) => ({
       const out: IssueOutcome = {
         kind: 'error',
         bucket: bucketId,
-        message: `Bucket ${bucketId} is waiting for transfer from ${match.waitingTransfer}. Issue it once it arrives and is shelved.`,
+        message: `Bucket ${bucketId} is waiting for transfer from ${match.waitingTransfer}. ${
+          state.availableOrders.find((o) => o.oplName === match.oplName)?.qualityB
+            ? 'Mark it arrived, then scan it.'
+            : 'Issue it once it arrives and is shelved.'
+        }`,
       };
       set({ lastOutcome: out });
       return out;
@@ -808,6 +815,27 @@ export const useKarenIssuingStore = create<State>((set, get) => ({
       };
     } catch (err) {
       return { kind: 'error', message: mapAxiosError(err).message || 'Could not check where it was issued.' };
+    }
+  },
+
+  arriving: false,
+
+  markArrived: async (bucket) => {
+    const opl = get().selectedOpl;
+    if (!opl) return { ok: false, message: 'Pick a pick list first.' };
+    set({ arriving: true });
+    try {
+      const res = await karenIssuingApi.markArrived({ opl_name: opl, ...(bucket ? { bucket } : {}) });
+      const arrived = res.message?.arrived ?? [];
+      set({ arriving: false });
+      await get().selectOrder(opl);
+      return {
+        ok: true,
+        message: `${arrived.length === 1 ? arrived[0] : `${arrived.length} buckets`} arrived at ${res.message?.sales_farm || 'the sales farm'}`,
+      };
+    } catch (err) {
+      set({ arriving: false });
+      return { ok: false, message: mapAxiosError(err).message || 'Could not mark it arrived.' };
     }
   },
 
