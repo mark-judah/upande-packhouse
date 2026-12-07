@@ -80,6 +80,7 @@ function QualityIssueForm({ currentItemCode, onDone }: SheetProps) {
     loadOptions,
     clearOptions,
     submit,
+    submitMany,
   } = useKarenPackingQualityStore();
 
   const [pickedBucket, setBucketId] = useState<string | null>(null);
@@ -92,13 +93,24 @@ function QualityIssueForm({ currentItemCode, onDone }: SheetProps) {
   // until then the defaults below apply.
   const [choice, setChoice] = useState<{ key: string; bucket: string } | null>(null);
   const [notes, setNotes] = useState('');
+  // Several buckets with the same issue: whole buckets, each with its best replacement.
+  const [several, setSeveral] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
 
   // The line on screen's first bucket, until another is picked or scanned.
   const firstOnLine = buckets.find((b) => b.itemCode === currentItemCode) ?? buckets[0];
   const bucketId = pickedBucket ?? (firstOnLine ? `${firstOnLine.bucket}|${firstOnLine.saleOrderItem}` : null);
 
-  const bucket: QualityBucket | null =
-    buckets.find((b) => `${b.bucket}|${b.saleOrderItem}` === bucketId) ?? null;
+  const keyOf = (b: QualityBucket) => `${b.bucket}|${b.saleOrderItem}`;
+  const pickedBuckets = buckets.filter((b) => picked.includes(keyOf(b)));
+  const multi = several && pickedBuckets.length > 1;
+  const togglePick = (key: string) =>
+    setPicked((cur) => (cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key]));
+  const allPicked = buckets.length > 0 && pickedBuckets.length === buckets.length;
+
+  const bucket: QualityBucket | null = several
+    ? (pickedBuckets.length === 1 ? pickedBuckets[0] : null)
+    : (buckets.find((b) => keyOf(b) === bucketId) ?? null);
   const maxStems = bucket ? Math.floor(bucket.stems) : 0;
   const stems = scope === 'bucket' ? maxStems : Math.min(parseInt(stemsText || '0', 10) || 0, maxStems);
 
@@ -132,17 +144,52 @@ function QualityIssueForm({ currentItemCode, onDone }: SheetProps) {
     const id = bucketFromScan(raw).toUpperCase();
     const match = buckets.find((b) => b.bucket.toUpperCase() === id);
     if (match) {
-      setBucketId(`${match.bucket}|${match.saleOrderItem}`);
+      if (several) {
+        const key = keyOf(match);
+        setPicked((cur) => (cur.includes(key) ? cur : [...cur, key]));
+      } else setBucketId(`${match.bucket}|${match.saleOrderItem}`);
       setScanError(null);
     } else {
       setScanError(id ? `${id} is not issued to this order.` : 'Not a bucket QR code.');
     }
   };
 
-  const canSubmit = !!bucket && !!defect && stems > 0 && !submitting && !options?.loading;
-  const actionLabel = !replacement ? `Reject ${stems} stems` : `Reject & replace with ${replacement.bucket}`;
+  const canSubmit = multi
+    ? !!defect && !submitting
+    : !!bucket && !!defect && stems > 0 && !submitting && !options?.loading;
+  const actionLabel = multi
+    ? `Reject & replace ${pickedBuckets.length} buckets`
+    : !replacement
+      ? `Reject ${stems} stems`
+      : `Reject & replace with ${replacement.bucket}`;
+
+  const onSubmitMany = () => {
+    if (!defect || !multi) return;
+    const ids = pickedBuckets.map((b) => b.bucket).join(', ');
+    showDialog(
+      'Report quality issue?',
+      `${defect}: every stem of ${pickedBuckets.length} buckets (${ids}) goes to Rejects.\nEach gets the best replacement from ${salesFarm || 'this station'}.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Report',
+          style: 'destructive',
+          onPress: async () => {
+            const res = await submitMany({ buckets: pickedBuckets, defect, notes });
+            if (res.ok) {
+              close();
+              onDone(res.message);
+            } else {
+              showDialog('Could not report', res.message);
+            }
+          },
+        },
+      ],
+    );
+  };
 
   const onSubmit = () => {
+    if (multi) return onSubmitMany();
     if (!bucket || !defect) return;
     const what = scope === 'bucket' ? `all ${stems} stems of ${bucket.bucket}` : `${stems} stems of ${bucket.bucket}`;
     const then = !replacement
@@ -228,11 +275,36 @@ function QualityIssueForm({ currentItemCode, onDone }: SheetProps) {
             <ScanField onScan={onScanBucket} placeholder="Scan the bucket QR (or pick below)" />
             {scanError ? <Text style={s.errorText}>{scanError}</Text> : null}
             <View style={s.chips}>
+              <Pressable
+                onPress={() => {
+                  if (!several && bucketId) setPicked([bucketId]);
+                  setSeveral(!several);
+                }}
+                style={[s.catChip, several && s.catChipOn]}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: several }}
+              >
+                <Text style={[s.chipText, several && s.chipTextOn]}>Several</Text>
+              </Pressable>
+              {several ? (
+                <Pressable
+                  onPress={() => setPicked(allPicked ? [] : buckets.map(keyOf))}
+                  style={[s.catChip, allPicked && s.catChipOn]}
+                >
+                  <Text style={[s.chipText, allPicked && s.chipTextOn]}>All {buckets.length}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <View style={s.chips}>
               {buckets.map((b) => {
-                const key = `${b.bucket}|${b.saleOrderItem}`;
-                const on = key === bucketId;
+                const key = keyOf(b);
+                const on = several ? picked.includes(key) : key === bucketId;
                 return (
-                  <Pressable key={key} onPress={() => setBucketId(key)} style={[s.chip, on && s.chipOn]}>
+                  <Pressable
+                    key={key}
+                    onPress={() => (several ? togglePick(key) : setBucketId(key))}
+                    style={[s.chip, on && s.chipOn]}
+                  >
                     <Text style={[s.chipText, on && s.chipTextOn]}>{b.bucket}</Text>
                     <Text style={[s.chipSub, on && s.chipTextOn]} numberOfLines={1}>
                       {[b.itemCode, lengthLabel(b.stemLength), `${Math.round(b.stems)} st`].filter(Boolean).join(' · ')}
@@ -266,6 +338,15 @@ function QualityIssueForm({ currentItemCode, onDone }: SheetProps) {
               ))}
             </View>
 
+            {multi ? (
+              <>
+                <Text style={s.step}>3 · Replace</Text>
+                <Text style={s.muted}>
+                  {pickedBuckets.length} whole buckets · {Math.round(pickedBuckets.reduce((t, b) => t + b.stems, 0))} stems
+                </Text>
+              </>
+            ) : null}
+            {multi ? null : <>
             {/* 3 · How much */}
             <Text style={s.step}>3 · Replace</Text>
             <Segmented value={scope} options={SCOPES} onChange={setScope} />
@@ -306,6 +387,7 @@ function QualityIssueForm({ currentItemCode, onDone }: SheetProps) {
                 ) : null}
               </>
             )}
+            </>}
 
             <TextInput
               value={notes}
