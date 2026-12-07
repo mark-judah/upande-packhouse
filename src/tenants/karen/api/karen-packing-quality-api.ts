@@ -56,7 +56,16 @@ export type RawQualityReport = {
   issued?: boolean;
 };
 
-const PACKING_QUALITY = '/api/method/upande_packhouse.api.packing_quality';
+export type RawQualityBulkReport = {
+  success?: boolean;
+  message?: string;
+  reported?: number;
+  replaced?: number;
+  failed?: number;
+  results?: (RawQualityReport & { bucket: string; sale_order_item: string })[];
+};
+
+const PACKING_QUALITY ='/api/method/upande_packhouse.api.packing_quality';
 
 /** `{ farm }` = this device's station. */
 async function stationFarm(): Promise<{ farm?: string }> {
@@ -108,6 +117,23 @@ export const karenPackingQualityApi = {
       data: { ...payload, ...(await stationFarm()) },
       // Posts stock (rejects, the replacement's allocation and issue).
       timeout: 120000,
+    });
+    return res.message ?? {};
+  },
+
+  /** Several whole buckets with the same issue: each is rejected and gets this station's best replacement. */
+  async reportMany(payload: {
+    opl_name: string;
+    buckets: { bucket: string; sale_order_item: string }[];
+    defect: string;
+    notes?: string;
+  }): Promise<RawQualityBulkReport> {
+    const res = await api<{ message?: RawQualityBulkReport }>({
+      method: 'POST',
+      url: `${PACKING_QUALITY}.report_packing_quality_issues`,
+      data: { ...payload, buckets: JSON.stringify(payload.buckets), ...(await stationFarm()) },
+      // One report per bucket, each posting stock.
+      timeout: 120000 * Math.max(1, payload.buckets.length),
     });
     return res.message ?? {};
   },

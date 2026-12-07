@@ -67,6 +67,12 @@ type State = {
     replacement: QualityCandidate | null;
     notes?: string;
   }) => Promise<{ ok: boolean; message: string }>;
+  /** Several whole buckets with the same issue, each with this station's best replacement. */
+  submitMany: (args: {
+    buckets: QualityBucket[];
+    defect: string;
+    notes?: string;
+  }) => Promise<{ ok: boolean; message: string }>;
 };
 
 const CATEGORIES: DefectCategory[] = ['Wrong stem length', 'Disease', 'Pest', 'Other'];
@@ -207,6 +213,29 @@ export const useKarenPackingQualityStore = create<State>((set, get) => ({
         return { ok: false, message };
       }
       return { ok: true, message: res.message || 'Quality issue reported.' };
+    } catch (err) {
+      set({ submitting: false });
+      return { ok: false, message: mapAxiosError(err).message };
+    }
+  },
+
+  submitMany: async ({ buckets, defect, notes }) => {
+    const opl = get().oplName;
+    if (!opl) return { ok: false, message: 'No order selected.' };
+    set({ submitting: true });
+    try {
+      const res = await karenPackingQualityApi.reportMany({
+        opl_name: opl,
+        buckets: buckets.map((b) => ({ bucket: b.bucket, sale_order_item: b.saleOrderItem })),
+        defect,
+        notes: notes?.trim() || undefined,
+      });
+      set({ submitting: false });
+      const message = res.message || (res.success ? 'Quality issue reported.' : 'Could not report the quality issue.');
+      if (!res.success) {
+        recordLocal({ status: 'error', title: message, context: { opl, buckets: buckets.map((b) => b.bucket), defect } });
+      }
+      return { ok: !!res.success, message };
     } catch (err) {
       set({ submitting: false });
       return { ok: false, message: mapAxiosError(err).message };
