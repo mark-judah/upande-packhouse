@@ -1,13 +1,13 @@
 {
-  "id": "87397fba-38b0-4be7-8c3d-dca8e61e3bd9",
-  "createdAt": "2026-12-07T21:24:12.642Z",
+  "id": "95075d8b-d3de-4b0a-8989-a3e70880f853",
+  "createdAt": "2026-12-08T19:30:14.810Z",
   "runtimeVersion": "101.4",
   "launchAsset": {
-    "hash": "76yzWLxMSFWIucXSwbTwS4d0v6QPlXNdyBvuxA1_eNY",
-    "key": "entry-0f100e986415348686229f709a4739fd",
+    "hash": "d8zDgItpDHrfwMJsQnJpbFDIRLyBBm7daqhAT82nwKY",
+    "key": "entry-0732cb8cc9a3b97aba99fe5c3d265fe8",
     "contentType": "application/javascript",
     "fileExtension": ".hbc",
-    "url": "https://mark-judah.github.io/upande-packhouse/ota/android/101.4/_expo/static/js/android/entry-0f100e986415348686229f709a4739fd.hbc"
+    "url": "https://mark-judah.github.io/upande-packhouse/ota/android/101.4/_expo/static/js/android/entry-0732cb8cc9a3b97aba99fe5c3d265fe8.hbc"
   },
   "assets": [
     {
@@ -626,7 +626,7 @@
       "name": "Upande Packhouse",
       "slug": "upande-packhouse",
       "owner": "markjk",
-      "version": "1.4.11",
+      "version": "1.4.12",
       "orientation": "portrait",
       "icon": "./assets/upande_logo.png",
       "scheme": "upandepackhouse",
@@ -643,7 +643,7 @@
       },
       "android": {
         "package": "com.upande.packhouse",
-        "versionCode": 105411,
+        "versionCode": 105412,
         "adaptiveIcon": {
           "backgroundColor": "#FFFFFF",
           "foregroundImage": "./assets/upande_logo.png"
@@ -728,7 +728,7 @@
         "web"
       ]
     },
-    "appVersion": "1.4.11",
-    "publishedAt": "2026-12-07T21:24:12.665Z"
+    "appVersion": "1.4.12",
+    "publishedAt": "2026-12-08T19:30:14.829Z"
   }
 }
