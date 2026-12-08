@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect } from "expo-router";
@@ -6,7 +6,6 @@ import { Ionicons } from "@expo/vector-icons";
 import { Screen } from "@/src/core/ui/Screen";
 import { Button } from "@/src/core/ui/Button";
 import { ProgressBar } from "@/src/core/ui/ProgressBar";
-import { Segmented } from "@/src/core/ui/Segmented";
 import { Dropdown } from "@/src/core/ui/Dropdown";
 import { useToast } from "@/src/core/ui/Toast";
 import { ScanField, type ScanFieldHandle } from "@/src/core/scanning/ScanField";
@@ -25,7 +24,7 @@ import {
   type SeaFreightGradingBucket,
 } from "@/src/tenants/karen/api/karen-sea-freight-api";
 
-type Mode = "issue" | "grade" | "dip";
+export type GradingMode = "issue" | "grade" | "dip";
 type DipTarget = SeaFreightGradingBucket & {
   covers: SeaFreightGradedBunch[];
   code: string;
@@ -36,8 +35,7 @@ const fmt = (n: number) => Math.round(n).toLocaleString();
 /** Sea freight at the packhouse. Issue: scan the bucket and issue it to a grading team. Grade: scan the bucket, then each bunch graded from it, at the
  *  order line's length. Dip: scan a bunch (or a bucket, for all its bunches), check its line and variety, and
  *  mark it dipped. Packing takes a sea freight bunch only once it is dipped. */
-export function KarenSeaFreightGradingScreen() {
-  const [mode, setMode] = useState<Mode>("issue");
+export function KarenSeaFreightGradingScreen({ mode, tabs }: { mode: GradingMode; tabs: ReactNode }) {
   const [team, setTeam] = useState("");
   const [bucket, setBucket] = useState<SeaFreightGradingBucket | null>(null);
   const [dipTarget, setDipTarget] = useState<DipTarget | null>(null);
@@ -52,12 +50,6 @@ export function KarenSeaFreightGradingScreen() {
     }, []),
   );
 
-  const switchMode = (m: Mode) => {
-    setMode(m);
-    setBucket(null);
-    setDipTarget(null);
-    focusWhenReady(scanRef);
-  };
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -134,17 +126,9 @@ export function KarenSeaFreightGradingScreen() {
           : "Scan bucket";
 
   return (
-    <Screen title="Sea Freight Grading" scroll={false} contentPadded={false}>
+    <Screen title="Sea Freight" scroll={false} contentPadded={false}>
       <View style={s.pinned}>
-        <Segmented
-          value={mode}
-          onChange={switchMode}
-          options={[
-            { value: "issue", label: "Issue" },
-            { value: "grade", label: "Grade" },
-            { value: "dip", label: "Dip" },
-          ]}
-        />
+        {tabs}
         <ScanField
           ref={scanRef}
           label={scanLabel}

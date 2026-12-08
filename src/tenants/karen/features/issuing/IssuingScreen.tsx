@@ -155,7 +155,12 @@ export function KarenIssuingScreen() {
             text: `WAITING TRANSFER · ${o.progressive.ready}/${o.progressive.total} BOXES READY${o.progressive.waiting ? ` · ${o.progressive.waiting.toUpperCase()}` : ''}`,
             color: o.progressive.open ? '#B45309' : '#78716C',
           }
-        : undefined,
+        : o.comingBuckets && !o.issueDone
+          ? {
+              text: `WAITING TRANSFER · ${o.comingBuckets} BKT${o.comingFrom.length ? ` FROM ${o.comingFrom.join(', ').toUpperCase()}` : ' ON THE WAY'}`,
+              color: '#B45309',
+            }
+          : undefined,
       corner: o.qualityB
         ? 'QUALITY B'
         : o.schedule
