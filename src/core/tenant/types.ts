@@ -14,7 +14,6 @@ export type DrawerItem = {
     | 'box-transfer'
     | 'bucket-logistics'
     | 'sea-freight'
-    | 'sea-freight-grading'
     | 'dispatch'
     | 'delivery';
   icon: string; // Ionicons name

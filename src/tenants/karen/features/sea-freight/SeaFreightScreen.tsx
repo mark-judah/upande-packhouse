@@ -1,10 +1,12 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/src/core/ui/Screen';
 import { Alert } from '@/src/core/ui/Card';
+import { Segmented } from '@/src/core/ui/Segmented';
+import { KarenSeaFreightGradingScreen, type GradingMode } from './SeaFreightGradingScreen';
 import { Button } from '@/src/core/ui/Button';
 import { ProgressBar } from '@/src/core/ui/ProgressBar';
 import { useToast } from '@/src/core/ui/Toast';
@@ -34,9 +36,30 @@ function bucketFromScan(raw: string): string {
 /** Buckets scanned in so far, per order: kept while the app is open, so leaving the screen loses none. */
 const scannedByOrder: Record<string, string[]> = {};
 
+type Tab = 'receive' | GradingMode;
+
+const TABS: readonly { value: Tab; label: string }[] = [
+  { value: 'receive', label: 'Receive' },
+  { value: 'issue', label: 'Issue' },
+  { value: 'grade', label: 'Grade' },
+  { value: 'dip', label: 'Dip' },
+];
+
+/** Sea freight at the packhouse, one screen: Receive the order's buckets, then Issue, Grade and Dip them. */
+export function KarenSeaFreightScreen() {
+  const [tab, setTab] = useState<Tab>('receive');
+  const tabs = <Segmented value={tab} onChange={setTab} options={TABS} />;
+  return tab === 'receive' ? (
+    <KarenSeaFreightReceive tabs={tabs} />
+  ) : (
+    // each step starts clean: a new tab is a fresh scan
+    <KarenSeaFreightGradingScreen key={tab} mode={tab} tabs={tabs} />
+  );
+}
+
 /** Open sea freight orders. Once the farm marks one harvested, scanning its buckets receives them; with every bucket
  *  in, Create pick list makes its pick lists, issued, and Pack opens them on the Packing screen. */
-export function KarenSeaFreightScreen() {
+export function KarenSeaFreightReceive({ tabs }: { tabs: ReactNode }) {
   const [orders, setOrders] = useState<SeaFreightOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -137,20 +160,18 @@ export function KarenSeaFreightScreen() {
     <Screen
       title="Sea Freight"
       loading={loading && orders.length === 0}
-      error={error}
-      onRetry={load}
       scroll={false}
       contentPadded={false}
     >
       {/* the scan stays put at the top; only the orders scroll under it */}
-      {toReceive.length || (!loading && !error && orders.length === 0) ? (
-        <View style={s.pinned}>
-          {!loading && !error && orders.length === 0 ? <Alert tone="info">No open sea freight orders.</Alert> : null}
-          {toReceive.length ? (
-            <ScanField ref={scanRef} label="Scan bucket to receive" onScan={onScan} placeholder="Scan bucket QR" />
-          ) : null}
-        </View>
-      ) : null}
+      <View style={s.pinned}>
+        {tabs}
+        {error ? <Alert tone="danger">{error}</Alert> : null}
+        {!loading && !error && orders.length === 0 ? <Alert tone="info">No open sea freight orders.</Alert> : null}
+        {toReceive.length ? (
+          <ScanField ref={scanRef} label="Scan bucket to receive" onScan={onScan} placeholder="Scan bucket QR" />
+        ) : null}
+      </View>
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={[s.list, { paddingBottom: spacing.xxl + insets.bottom }]}
