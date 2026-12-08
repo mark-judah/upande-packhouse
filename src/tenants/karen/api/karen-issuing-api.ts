@@ -76,6 +76,9 @@ export type RawReadyOrder = {
   total_stems?: number;
   /** Unissued rows still coming by truck: Pack While Waiting waits for them. */
   moving_rows?: number;
+  /** Unissued buckets not at the sales farm yet (remote farm, trolley, truck) and their farms. */
+  coming_buckets?: number;
+  coming_from?: string[];
   /** Production Settings: packing while waiting is offered from this issued %. */
   pack_waiting_pct?: number;
   /** The order can go to packing now with what is issued (pack_while_waiting_replacement's rules). */

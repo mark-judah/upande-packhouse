@@ -135,6 +135,8 @@ export type ReadyOrder = {
   totalStems: number;
   /** Unissued rows still coming by truck. */
   movingRows: number;
+  comingBuckets: number;
+  comingFrom: string[];
   /** Production Settings: Pack While Waiting is offered from this issued %. */
   packWaitingPct: number;
   /** Done for the schedule: every bucket issued, not-found ones aside (issuedPct counts them). */
@@ -260,6 +262,8 @@ function toReadyOrder(entry: string | RawReadyOrder): ReadyOrder | null {
     issuedStems: Number(entry.issued_stems ?? 0),
     totalStems: Number(entry.total_stems ?? 0),
     movingRows: Number(entry.moving_rows ?? 0),
+    comingBuckets: Number(entry.coming_buckets ?? 0),
+    comingFrom: toStringList(entry.coming_from),
     packWaitingPct: Number(entry.pack_waiting_pct ?? 50),
     issueDone: entry.issue_done == null ? Number(entry.issued_pct ?? 0) >= 100 : !!entry.issue_done,
     packWaiting: entry.pack_waiting == null ? null : !!entry.pack_waiting,
