@@ -28,6 +28,8 @@ export type PackingItem = {
   waitingTransfer: string | null;
   /** Marked not found at its farm: never coming -- replace it, or complete the order short. */
   notFound: boolean;
+  /** Rejected whole in Coldroom QC: shown REJECTED, replaced like a not-found bucket. */
+  rejected?: boolean;
   /** Progressive Issuing: its box is not complete yet (why) -- greyed out, issued once the box is. */
   boxWaiting: string | null;
   /** Reported not found (at its farm or here), or the bucket replacing one: the report and its shelf photo. */
@@ -370,6 +372,7 @@ function extractPackingList(raw: RawPackingListResponse): PackingItem[] {
 
     if (r.waiting_transfer) item.waitingTransfer = (r.transfer_farm ?? '').toString() || 'remote farm';
     if (r.not_found) item.notFound = true;
+    if (r.rejected) item.rejected = true;
     if (r.box_waiting) item.boxWaiting = r.box_waiting.toString();
     if (typeof r.bucket_stems === 'number') item.bucketStems = r.bucket_stems;
     if (r.not_found_report && !item.notFoundReport) {

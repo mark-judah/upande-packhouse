@@ -19,6 +19,8 @@ export type RawReadySaleOrderItem = {
   transfer_farm?: string | null;
   /** Marked not found at its farm: never coming -- replace it or complete short. */
   not_found?: number;
+  /** Rejected whole in Coldroom QC (its stems in Rejects): replaced like a not-found bucket. */
+  rejected?: number;
   /** Reported not found (at its farm or here), or the bucket replacing one: the report. */
   not_found_report?: {
     bucket?: string;
