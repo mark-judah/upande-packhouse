@@ -588,7 +588,7 @@ function PackingRow({
         ) : item.notFound ? (
           // Marked not found at its farm: never coming -- replace it or complete short.
           <View style={s.tagNotFound}>
-            <Text style={s.tagNotFoundText}>NOT FOUND</Text>
+            <Text style={s.tagNotFoundText}>{item.rejected ? 'REJECTED' : 'NOT FOUND'}</Text>
           </View>
         ) : item.boxWaiting && !item.waitingTransfer ? (
           // Progressive Issuing: its box is not complete yet -- issued once it is.
