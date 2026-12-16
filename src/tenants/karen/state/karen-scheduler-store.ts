@@ -3,6 +3,7 @@ import {
   karenSchedulerApi,
   type RawSchedulerLocation,
   type RawSchedulerOpl,
+  type RawSchedulerReadiness,
 } from '../api/karen-scheduler-api';
 import { mapAxiosError } from '@/src/core/api/client';
 import { tomorrowISO } from '@/src/core/date';
@@ -23,6 +24,21 @@ export type OrderSpec = {
   variety: string;
   length: string;
   boxes: number;
+};
+
+/** Order stages, in flow order; the screen marks the current one. */
+export const FLOW = ['farm', 'transit', 'sales_farm', 'issued', 'packed'] as const;
+export type FlowStage = (typeof FLOW)[number];
+
+/** Where the order's buckets are, as Issuing sees them (server readiness). */
+export type OrderReadiness = {
+  stage: FlowStage | '';
+  /** Issuing has a bucket of it to scan now. */
+  ready: boolean;
+  total: number;
+  atSalesFarm: number;
+  buckets: Record<'farm' | 'trolley' | 'transit' | 'arrived' | 'here' | 'issued' | 'not_found', number>;
+  boxes: { ready: number; total: number; open: boolean } | null;
 };
 
 export type SchedulerOrder = {
@@ -50,6 +66,8 @@ export type SchedulerOrder = {
   specs: OrderSpec[];
   /** Count of buckets at each stage (current status, like the dashboard). */
   stages: Record<string, number>;
+  /** Null from an older server (the stage badges show instead). */
+  readiness: OrderReadiness | null;
 };
 
 type State = {
@@ -79,6 +97,29 @@ function bucketStage(l: RawSchedulerLocation): string {
   if (l.awaiting_transfer || l.custom_awaiting_transfer) return 'Awaiting Transfer';
   // No transfer flag at all: allocated from Kapkolia's own shelves, never needed a truck.
   return 'Shelved';
+}
+
+function buildReadiness(r: RawSchedulerReadiness | undefined, packed: boolean): OrderReadiness | null {
+  if (!r) return null;
+  const b = r.buckets ?? {};
+  return {
+    stage: packed ? 'packed' : (r.stage ?? ''),
+    ready: !packed && !!r.ready,
+    total: Math.round(num(r.total)),
+    atSalesFarm: Math.round(num(r.at_sales_farm)),
+    buckets: {
+      farm: num(b.farm),
+      trolley: num(b.trolley),
+      transit: num(b.transit),
+      arrived: num(b.arrived),
+      here: num(b.here),
+      issued: num(b.issued),
+      not_found: num(b.not_found),
+    },
+    boxes: r.boxes
+      ? { ready: num(r.boxes.ready), total: num(r.boxes.total), open: r.boxes.open !== false }
+      : null,
+  };
 }
 
 function buildOrder(
@@ -118,6 +159,7 @@ function buildOrder(
     packrate: Math.round(num(o.packrate)),
     specs,
     stages,
+    readiness: buildReadiness(o.readiness, packed[name] === 1),
   };
 }
 

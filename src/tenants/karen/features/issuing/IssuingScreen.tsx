@@ -84,6 +84,11 @@ export function KarenIssuingScreen() {
   const issuedItems = useMemo(() => packingItems.filter((it) => it.isIssued), [packingItems]);
   const [showIssued, setShowIssued] = useState(false);
   const unissuedCount = unissuedItems.length;
+  // Only the buckets that fill a box now: one whose box is not complete yet, or still on its way, stays hidden
+  const readyItems = useMemo(
+    () => unissuedItems.filter((it) => it.notFound || (!it.boxWaiting && !it.waitingTransfer)),
+    [unissuedItems],
+  );
   const issuedCount = packingItems.length - unissuedCount;
   const issueProgress = packingItems.length > 0 ? issuedCount / packingItems.length : 0;
 
@@ -152,15 +157,10 @@ export function KarenIssuingScreen() {
       value: o.oplName,
       banner: o.progressive
         ? {
-            text: `WAITING TRANSFER · ${o.progressive.ready}/${o.progressive.total} BOXES READY${o.progressive.waiting ? ` · ${o.progressive.waiting.toUpperCase()}` : ''}`,
+            text: `${o.progressive.ready}/${o.progressive.total} BOXES READY`,
             color: o.progressive.open ? '#B45309' : '#78716C',
           }
-        : o.comingBuckets && !o.issueDone
-          ? {
-              text: `WAITING TRANSFER · ${o.comingBuckets} BKT${o.comingFrom.length ? ` FROM ${o.comingFrom.join(', ').toUpperCase()}` : ' ON THE WAY'}`,
-              color: '#B45309',
-            }
-          : undefined,
+        : undefined,
       corner: o.qualityB
         ? 'QUALITY B'
         : o.schedule
@@ -336,23 +336,13 @@ export function KarenIssuingScreen() {
             <Text style={s.helper}>No buckets allocated to this pick list.</Text>
           ) : (
             <>
-              {/* Waiting transfer: the order still has buckets coming from other farms. */}
-              {selectedOplInfo?.progressive || waitingCount > 0 ? (
-                <View style={s.waitingBanner}>
-                  <Ionicons name="bus-outline" size={20} color="#fff" />
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.waitingTitle}>WAITING TRANSFER</Text>
-                    <Text style={s.waitingText}>
-                      {[
-                        selectedOplInfo?.progressive
-                          ? `${selectedOplInfo.progressive.ready}/${selectedOplInfo.progressive.total} boxes ready${selectedOplInfo.progressive.waiting ? ` · ${selectedOplInfo.progressive.waiting}` : ''}`
-                          : '',
-                        waitingCount ? `${waitingCount} bucket${waitingCount === 1 ? '' : 's'} on the way` : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
+              {selectedOplInfo?.progressive || (qualityB && waitingCount > 0) ? (
+                <View style={s.boxesRow}>
+                  {selectedOplInfo?.progressive ? (
+                    <Text style={s.boxesReady}>
+                      {selectedOplInfo.progressive.ready}/{selectedOplInfo.progressive.total} boxes ready
                     </Text>
-                  </View>
+                  ) : null}
                   {qualityB && waitingCount > 0 ? (
                     <Button
                       label="All Arrived"
@@ -395,7 +385,7 @@ export function KarenIssuingScreen() {
                     showsVerticalScrollIndicator={false}
                     nestedScrollEnabled
                   >
-                    {unissuedItems.map((item) => (
+                    {readyItems.map((item) => (
                       <PackingRow
                         key={`${item.oplName}-${item.bucket}`}
                         item={item}
@@ -590,20 +580,6 @@ function PackingRow({
           <View style={s.tagNotFound}>
             <Text style={s.tagNotFoundText}>{item.rejected ? 'REJECTED' : 'NOT FOUND'}</Text>
           </View>
-        ) : item.boxWaiting && !item.waitingTransfer ? (
-          // Progressive Issuing: its box is not complete yet -- issued once it is.
-          <View style={s.tagMixed}>
-            <Text style={s.tagMixedText} numberOfLines={1}>
-              BOX WAITING · {item.boxWaiting.toUpperCase()}
-            </Text>
-          </View>
-        ) : item.waitingTransfer ? (
-          // Allocated at a remote farm: on its way, issued once it is shelved here.
-          <View style={s.tagMixed}>
-            <Text style={s.tagMixedText} numberOfLines={1}>
-              WAITING · {item.waitingTransfer.toUpperCase()}
-            </Text>
-          </View>
         ) : item.mixed ? (
           <View style={s.tagMixed}>
             <Text style={s.tagMixedText}>MIXED</Text>
@@ -659,17 +635,9 @@ const s = StyleSheet.create({
   },
   packingScroll: { maxHeight: 320 },
 
-  waitingBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: '#B45309',
-    borderRadius: 8,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    marginTop: spacing.sm,
-    marginBottom: spacing.sm,
-  },
+  boxesRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm },
+  boxesReady: { fontFamily: fontFamily.bold, fontSize: fontSize.sm, color: '#B45309' },
+
   arrivedAll: { backgroundColor: '#fff', borderColor: '#fff' },
   arrivedBtn: {
     flexDirection: 'row',
@@ -681,8 +649,6 @@ const s = StyleSheet.create({
     paddingVertical: 3,
   },
   arrivedText: { fontFamily: fontFamily.bold, fontSize: 11, color: '#fff' },
-  waitingTitle: { fontFamily: fontFamily.bold, fontSize: 11, color: '#fff', letterSpacing: 0.6 },
-  waitingText: { fontFamily: fontFamily.regular, fontSize: fontSize.sm, color: '#fff' },
   teamBanner: {
     flexDirection: 'row',
     alignItems: 'center',
