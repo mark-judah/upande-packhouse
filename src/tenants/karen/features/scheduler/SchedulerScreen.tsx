@@ -8,7 +8,10 @@ import { ItemGroupFilter } from '@/src/core/ui/ItemGroupFilter';
 import { tomorrowISO } from '@/src/core/date';
 import {
   useKarenSchedulerStore,
+  FLOW,
   STAGES,
+  type FlowStage,
+  type OrderReadiness,
   type SchedulerOrder,
 } from '@/src/tenants/karen/state/karen-scheduler-store';
 import { useKarenTeamsStore } from '@/src/tenants/karen/state/karen-teams-store';
@@ -31,6 +34,54 @@ const STAGE_SHORT: Record<string, string> = {
   'Ready for Packing': 'Ready',
   Issued: 'Issued',
 };
+
+const FLOW_COLOR: Record<FlowStage, string> = {
+  farm: '#b45309',
+  transit: '#7c3aed',
+  sales_farm: '#0369a1',
+  issued: '#16a34a',
+  packed: '#15803d',
+};
+
+function flowCount(r: OrderReadiness, st: FlowStage): number | null {
+  const b = r.buckets;
+  if (st === 'farm') return b.farm + b.trolley;
+  if (st === 'transit') return b.transit + b.arrived;
+  if (st === 'sales_farm') return b.here;
+  if (st === 'issued') return b.issued;
+  return null;
+}
+
+/** Farm → Transit → At the sales farm → Issued → Packed; the order's current stage filled. */
+function StageFlow({ r, salesFarm }: { r: OrderReadiness; salesFarm: string }) {
+  const at = r.stage ? FLOW.indexOf(r.stage) : -1;
+  return (
+    <View style={s.flow}>
+      {FLOW.map((st, i) => {
+        const n = flowCount(r, st);
+        const current = i === at;
+        const color = current && st === 'sales_farm' && r.ready ? '#16a34a' : FLOW_COLOR[st];
+        const label = st === 'farm' ? 'Farm' : st === 'transit' ? 'Transit' : st === 'sales_farm' ? salesFarm || 'Sales farm' : st === 'issued' ? 'Issued' : 'Packed';
+        return (
+          <View
+            key={st}
+            style={[
+              s.step,
+              current ? { backgroundColor: color, borderColor: color } : i < at ? { borderColor: color } : null,
+            ]}
+          >
+            <Text style={[s.stepCount, current ? s.stepOn : i < at ? { color } : null]}>
+              {n === null ? (st === 'packed' && current ? '✓' : '·') : n}
+            </Text>
+            <Text style={[s.stepLabel, current ? s.stepOn : null]} numberOfLines={1}>
+              {label}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
 
 export function KarenSchedulerScreen() {
   const { loading, error, date, orders, load, setDate } = useKarenSchedulerStore();
@@ -178,6 +229,14 @@ const OrderRow = memo(function OrderRow({ order }: { order: SchedulerOrder }) {
         !order.stages['Loaded in Trolley'] &&
         !order.stages['In Transit']);
   const atFarm = !order.packed && order.where === 'remote';
+  const r = order.readiness;
+  const detail = r
+    ? ([
+        ['Trolley', r.buckets.trolley, FLOW_COLOR.farm],
+        ['Arrived', r.buckets.arrived, FLOW_COLOR.transit],
+        ['Not found', r.buckets.not_found, '#dc2626'],
+      ] as const).filter(([, n]) => n > 0)
+    : [];
 
   return (
     <View style={s.row}>
@@ -193,7 +252,13 @@ const OrderRow = memo(function OrderRow({ order }: { order: SchedulerOrder }) {
         <View style={s.titleLine}>
           <Text style={s.customer} numberOfLines={1}>{order.customer || '—'}</Text>
           {order.packed ? <Text style={s.packed}>packed</Text> : null}
-          {atHub ? (
+          {r && r.total > 0 && !order.packed ? (
+            <View style={[s.hub, r.ready ? s.ready : r.atSalesFarm < r.total ? s.farm : null]}>
+              <Text style={[s.hubText, r.ready ? s.readyText : r.atSalesFarm < r.total ? s.farmText : null]}>
+                {r.atSalesFarm}/{r.total} at {order.salesFarm || 'sales farm'}
+              </Text>
+            </View>
+          ) : r ? null : atHub ? (
             <View style={s.hub}>
               <Text style={s.hubText}>At {order.salesFarm || 'sales farm'}</Text>
             </View>
@@ -220,6 +285,27 @@ const OrderRow = memo(function OrderRow({ order }: { order: SchedulerOrder }) {
           </View>
         ) : null}
 
+        {r ? (
+          <>
+            <StageFlow r={r} salesFarm={order.salesFarm || ''} />
+            {r.boxes || detail.length ? (
+              <View style={s.badges}>
+                {r.boxes ? (
+                  <View style={[s.badge, { backgroundColor: r.boxes.open ? '#B45309' : '#78716C' }]}>
+                    <Text style={s.badgeText}>
+                      {r.boxes.ready}/{r.boxes.total} boxes ready
+                    </Text>
+                  </View>
+                ) : null}
+                {detail.map(([label, n, color]) => (
+                  <View key={label} style={[s.badge, { backgroundColor: color }]}>
+                    <Text style={s.badgeText}>{label} {n}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+          </>
+        ) : (
         <View style={s.badges}>
           {badges.length === 0 ? (
             <Text style={s.sub}>No buckets allocated</Text>
@@ -231,6 +317,7 @@ const OrderRow = memo(function OrderRow({ order }: { order: SchedulerOrder }) {
             ))
           )}
         </View>
+        )}
 
         <View style={s.statChips}>
           <Stat label="stems" value={order.totalStems.toLocaleString()} />
@@ -296,6 +383,22 @@ const s = StyleSheet.create({
   hubText: { fontFamily: fontFamily.bold, fontSize: 10, color: '#1d4ed8' },
   farm: { backgroundColor: '#fff3e0' },
   farmText: { color: '#9a5a00' },
+  ready: { backgroundColor: '#dcfce7' },
+  readyText: { color: '#15803d' },
+  flow: { flexDirection: 'row', gap: 3, marginTop: 6 },
+  step: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 6,
+    paddingVertical: 2,
+    paddingHorizontal: 2,
+  },
+  stepCount: { fontFamily: fontFamily.bold, fontSize: fontSize.xs, color: COLORS.textMuted },
+  stepLabel: { fontFamily: fontFamily.medium, fontSize: 9, color: COLORS.textMuted },
+  stepOn: { color: '#fff' },
   sub: { fontFamily: fontFamily.regular, fontSize: fontSize.xs, color: COLORS.textMuted, marginTop: 1 },
   specs: { marginTop: 6, gap: 2 },
   specRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },

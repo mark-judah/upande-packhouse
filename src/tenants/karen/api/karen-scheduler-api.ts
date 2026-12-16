@@ -33,6 +33,28 @@ export type RawSchedulerSpec = {
   boxes?: number;
 };
 
+/** Where an order's buckets are, on Issuing's own rules (getSchedulerData). */
+export type RawSchedulerReadiness = {
+  /** farm → transit → sales_farm → issued ('' = no buckets). */
+  stage?: 'farm' | 'transit' | 'sales_farm' | 'issued' | '';
+  /** Issuing has a bucket of it to scan now. */
+  ready?: boolean;
+  total?: number;
+  /** Buckets at the sales farm: shelved there (ready to issue) + issued. */
+  at_sales_farm?: number;
+  buckets?: {
+    farm?: number;
+    trolley?: number;
+    transit?: number;
+    arrived?: number;
+    here?: number;
+    issued?: number;
+    not_found?: number;
+  };
+  /** Progressive Issuing's complete boxes on a draft (Issuing's "N/M boxes ready"). */
+  boxes?: { ready?: number; total?: number; open?: boolean } | null;
+};
+
 export type RawSchedulerOpl = {
   name?: string;
   customer?: string;
@@ -53,6 +75,7 @@ export type RawSchedulerOpl = {
   specs?: RawSchedulerSpec[];
   planned_boxes?: number;
   packrate?: number; // stems per box (derived: total stems / boxes)
+  readiness?: RawSchedulerReadiness;
 };
 
 export type RawSchedulerDataResponse = {
