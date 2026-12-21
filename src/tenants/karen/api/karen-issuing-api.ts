@@ -16,6 +16,7 @@ export type RawReadySaleOrderItem = {
   opl_name?: string;
   /** Allocated at a remote farm and not transferred here yet. */
   waiting_transfer?: number;
+  show_while_waiting?: number;
   transfer_farm?: string | null;
   /** Marked not found at its farm: never coming -- replace it or complete short. */
   not_found?: number;
