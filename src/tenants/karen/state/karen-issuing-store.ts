@@ -26,6 +26,8 @@ export type PackingItem = {
   isIssued: boolean;
   /** Allocated at a remote farm: issued once the truck brings it and it is shelved. */
   waitingTransfer: string | null;
+  /** Production Settings: listed while still on its way, so one that never comes can be replaced. */
+  showWhileWaiting: boolean;
   /** Marked not found at its farm: never coming -- replace it, or complete the order short. */
   notFound: boolean;
   /** Rejected whole in Coldroom QC: shown REJECTED, replaced like a not-found bucket. */
@@ -356,6 +358,7 @@ function extractPackingList(raw: RawPackingListResponse): PackingItem[] {
         downgradeTo:   r.downgrade_to ? r.downgrade_to.toString() : null,
         isIssued:      true,
         waitingTransfer: null,
+        showWhileWaiting: false,
         notFound:      false,
         boxWaiting:    null,
         notFoundReport: null,
@@ -371,6 +374,7 @@ function extractPackingList(raw: RawPackingListResponse): PackingItem[] {
     }
 
     if (r.waiting_transfer) item.waitingTransfer = (r.transfer_farm ?? '').toString() || 'remote farm';
+    if (r.show_while_waiting) item.showWhileWaiting = true;
     if (r.not_found) item.notFound = true;
     if (r.rejected) item.rejected = true;
     if (r.box_waiting) item.boxWaiting = r.box_waiting.toString();

@@ -83,7 +83,9 @@ export function ReplacePicker({
   });
   const report = reportFor.item === item ? reportFor.report : null;
   const setReport = (r: NotFoundReport | null) => setReportFor({ item, report: r });
-  const farmReported = !!item?.notFound;
+  // not here yet: its shelf is at its farm, so none is scanned here
+  const notHere = !!item?.waitingTransfer && !item?.notFound;
+  const farmReported = !!item?.notFound || notHere;
   // every reason (missing, damaged, wrong variety, issued offline): the shelf scanned and photographed first
   const needsReport = !farmReported && !report;
 
@@ -248,7 +250,7 @@ export function ReplacePicker({
           ) : null}
         </View>
         {/* Missing and nothing to replace it: not found, once the shelf is scanned and photographed */}
-        {reason === 'Missing' && !farmReported && !sheet?.loading ? (
+        {reason === 'Missing' && (!farmReported || notHere) && !sheet?.loading ? (
           <View style={s.repActions}>
             <Button
               size="sm"
@@ -256,8 +258,8 @@ export function ReplacePicker({
               variant={candidates.length ? 'outline' : undefined}
               label="Not found — no replacement"
               iconLeft="close-circle-outline"
-              onPress={() => report && onNotFound(report)}
-              disabled={!report || sheet?.submitting}
+              onPress={() => (report || notHere) && onNotFound(report ?? { shelf: '', photo: '' })}
+              disabled={(!report && !notHere) || sheet?.submitting}
               style={{ flex: 1 }}
             />
           </View>

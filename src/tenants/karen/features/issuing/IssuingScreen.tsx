@@ -86,7 +86,10 @@ export function KarenIssuingScreen() {
   const unissuedCount = unissuedItems.length;
   // Only the buckets that fill a box now: one whose box is not complete yet, or still on its way, stays hidden
   const readyItems = useMemo(
-    () => unissuedItems.filter((it) => it.notFound || (!it.boxWaiting && !it.waitingTransfer)),
+    () =>
+      unissuedItems.filter(
+        (it) => it.notFound || (it.waitingTransfer && it.showWhileWaiting) || (!it.boxWaiting && !it.waitingTransfer),
+      ),
     [unissuedItems],
   );
   const issuedCount = packingItems.length - unissuedCount;
@@ -580,6 +583,10 @@ function PackingRow({
           <View style={s.tagNotFound}>
             <Text style={s.tagNotFoundText}>{item.rejected ? 'REJECTED' : 'NOT FOUND'}</Text>
           </View>
+        ) : item.waitingTransfer ? (
+          <View style={s.tagWaiting}>
+            <Text style={s.tagWaitingText}>AT {item.waitingTransfer.toUpperCase()}</Text>
+          </View>
         ) : item.mixed ? (
           <View style={s.tagMixed}>
             <Text style={s.tagMixedText}>MIXED</Text>
@@ -748,6 +755,18 @@ const s = StyleSheet.create({
     fontFamily: fontFamily.bold,
     fontSize: 9,
     color: '#991b1b',
+    letterSpacing: 0.4,
+  },
+  tagWaiting: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: '#fef3c7',
+  },
+  tagWaitingText: {
+    fontFamily: fontFamily.bold,
+    fontSize: 9,
+    color: '#92400e',
     letterSpacing: 0.4,
   },
   tagMixed: {
